@@ -128,8 +128,16 @@ class StreamIndex:
         return self.index.lookup(npi, billing_code)
 
     def bench_extra(self) -> dict:
+        import os
+        import shutil
+        import tempfile
+
         s = self.index.stats
+        d = tempfile.mkdtemp(dir="bench/data")
+        size = self.index.save(d)
+        shutil.rmtree(d)
         return {
+            "index on disk": f"{size / 1e6:,.1f} MB",
             "issues found": f"{len(self.report.errors)} errors, {len(self.report.issues) - len(self.report.errors)} warnings",
             "dedup": f"{s['rows']:,} price rows; {s['distinct_groups']:,} distinct provider groups",
         }

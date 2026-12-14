@@ -10,7 +10,7 @@ import time
 
 sys.path.insert(0, ".")
 impl, path, outpath = sys.argv[1:4]
-limit = int(6 * 1024**3)
+limit = int(4 * 1024**3)
 resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
 t0 = time.perf_counter()
 n = 0

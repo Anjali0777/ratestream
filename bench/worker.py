@@ -14,7 +14,7 @@ sys.path.insert(0, ".")
 from bench.methods import METHODS  # noqa: E402
 
 method, path, qpath, outpath = sys.argv[1:5]
-limit = int(6 * 1024**3)  # 6 GB address-space cap: report OOM instead of taking the machine down
+limit = int(4 * 1024**3)  # 4 GB address-space cap: report OOM instead of taking the machine down
 resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
 queries = [tuple(q) for q in json.load(open(qpath))]
 result = {"method": method}

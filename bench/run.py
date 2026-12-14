@@ -30,7 +30,7 @@ def out(s=""):
 
 
 out(f"Python {platform.python_version()}, {platform.system()} {platform.machine()}, {os.cpu_count()} CPUs. "
-    f"{QUERIES} lookups per file (half hits). Each method runs in its own process with a 6 GB memory cap.")
+    f"{QUERIES} lookups per file (half hits). Each method runs in its own process with a 4 GB memory cap.")
 out()
 out("| file | in_network codes | rates | method | build | peak memory | lookup p50 | lookup p99 | answers |")
 out("|---:|---:|---:|---|---:|---:|---:|---:|---|")
@@ -43,10 +43,12 @@ for codes in SIZES:
     ref = None
     for name in METHODS:
         res_path = "bench/data/result.json"
-        subprocess.run([sys.executable, "bench/worker.py", name, path, qpath, res_path], check=True)
-        r = json.load(open(res_path))
+        if os.path.exists(res_path):
+            os.remove(res_path)
+        proc = subprocess.run([sys.executable, "bench/worker.py", name, path, qpath, res_path])
+        r = json.load(open(res_path)) if proc.returncode == 0 else {"oom": True}  # killed by the kernel: out of memory
         if r.get("oom"):
-            out(f"| {mb:,.0f} MB | {codes:,} | {summary['rates']:,} | {name} | — | > 6 GB (out of memory) | — | — | — |")
+            out(f"| {mb:,.0f} MB | {codes:,} | {summary['rates']:,} | {name} | — | > 4 GB (out of memory) | — | — | — |")
             continue
         agree = "reference" if ref is None else ("match" if r["answers"] == ref else "MISMATCH")
         ref = ref or r["answers"]
@@ -66,11 +68,13 @@ out("| file | parser | time | throughput | peak memory |")
 out("|---:|---|---:|---:|---:|")
 for path, mb in parse_rows[-1:]:
     for impl in ("json.load (whole document)", "ijson items (yajl2 backend, 2 passes)", "ratestream walker + raw_decode"):
-        subprocess.run([sys.executable, "bench/parse_worker.py", impl, path, "bench/data/parse.json"], check=True)
-        r = json.load(open("bench/data/parse.json"))
+        if os.path.exists("bench/data/parse.json"):
+            os.remove("bench/data/parse.json")
+        proc = subprocess.run([sys.executable, "bench/parse_worker.py", impl, path, "bench/data/parse.json"])
+        r = json.load(open("bench/data/parse.json")) if proc.returncode == 0 else {"oom": True, "ijson_backend": "yajl2"}
         name = impl.replace("yajl2 backend", r["ijson_backend"] + " backend")
         if r.get("oom"):
-            out(f"| {mb:,.0f} MB | {name} | — | — | > 6 GB (out of memory) |")
+            out(f"| {mb:,.0f} MB | {name} | — | — | > 4 GB (out of memory) |")
         else:
             out(f"| {mb:,.0f} MB | {name} | {r['seconds']:.1f} s | {mb / r['seconds']:,.0f} MB/s | {r['peak_rss_mb']:,.0f} MB |")
     os.remove(path)
