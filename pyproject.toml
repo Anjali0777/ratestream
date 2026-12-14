@@ -1,0 +1,25 @@
+[project]
+name = "ratestream"
+version = "0.1.0"
+description = "Stream, validate and index health-plan price-transparency (Transparency in Coverage) in-network rate files with bounded memory."
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Anjali Gupta" }]
+dependencies = ["numpy>=1.26"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "hypothesis>=6"]
+bench = ["ijson>=3.3"]
+
+[project.scripts]
+ratestream = "ratestream.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["ratestream"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
