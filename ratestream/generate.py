@@ -125,7 +125,8 @@ def generate(path: str, cfg: GenConfig) -> dict:
                     nr["provider_references"] = ids
                 prices = []
                 seen_terms = set()
-                while len(prices) < r.randint(1, 3):
+                want = r.randint(1, 3)
+                while len(prices) < want:
                     p = {
                         "negotiated_type": r.choice(NEGOTIATED_TYPES[:3]),
                         "negotiated_rate": round(r.uniform(20, 4000), 2),
