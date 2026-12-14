@@ -21,6 +21,7 @@ SIZES = [2_000, 8_000] if quick else [2_000, 8_000, 32_000, 128_000]  # in_netwo
 QUERIES = 200 if quick else 1000
 os.makedirs("bench/data", exist_ok=True)
 lines = []
+parse_rows = []
 
 
 def out(s=""):
@@ -54,6 +55,24 @@ for codes in SIZES:
             f"{fmt(r['p50_us'])} | {fmt(r['p99_us'])} | {agree} |")
         for k, v in r.get("extra", {}).items():
             out(f"|  |  |  | ↳ {k} | {v} |  |  |  |  |")
+    if codes == SIZES[-1] or quick:
+        parse_rows.append((path, mb))
+    else:
+        os.remove(path)
+out()
+out()
+out("### Parse layer only (read every element, build nothing)\n")
+out("| file | parser | time | throughput | peak memory |")
+out("|---:|---|---:|---:|---:|")
+for path, mb in parse_rows[-1:]:
+    for impl in ("json.load (whole document)", "ijson items (yajl2 backend, 2 passes)", "ratestream walker + raw_decode"):
+        subprocess.run([sys.executable, "bench/parse_worker.py", impl, path, "bench/data/parse.json"], check=True)
+        r = json.load(open("bench/data/parse.json"))
+        name = impl.replace("yajl2 backend", r["ijson_backend"] + " backend")
+        if r.get("oom"):
+            out(f"| {mb:,.0f} MB | {name} | — | — | > 6 GB (out of memory) |")
+        else:
+            out(f"| {mb:,.0f} MB | {name} | {r['seconds']:.1f} s | {mb / r['seconds']:,.0f} MB/s | {r['peak_rss_mb']:,.0f} MB |")
     os.remove(path)
 out()
 out("Peak memory is the worker process's max RSS (includes the Python interpreter, ~10 MB). "
