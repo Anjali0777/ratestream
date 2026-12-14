@@ -38,6 +38,7 @@ class GenConfig:
     references_last: bool = True
     # Error injection: how many of each to plant.
     errors: dict[str, int] = field(default_factory=dict)
+    sample_queries: int = 0  # also return this many known (npi, billing_code) pairs
 
 
 ERROR_KINDS = (
@@ -80,6 +81,9 @@ def generate(path: str, cfg: GenConfig) -> dict:
         plan[kind] = set(r.sample(range(max(total_rates_min, count)), count))
 
     injected = {k: 0 for k in ERROR_KINDS}
+    queries: list[tuple[int, str]] = []
+    qr = random.Random(cfg.seed + 1)
+    q_prob = min(1.0, 4 * cfg.sample_queries / max(1, total_rates_min))
     rate_counter = 0
     with open(path, "w", encoding="utf-8") as out:
         out.write('{"reporting_entity_name": "Example Health Plan", "reporting_entity_type": "health insurance issuer",')
@@ -157,6 +161,10 @@ def generate(path: str, cfg: GenConfig) -> dict:
                     prices.append(q)
                     injected["conflicting_rate"] += 1
                 nr["negotiated_prices"] = prices
+                if cfg.sample_queries and qr.random() < q_prob:
+                    gs = nr.get("provider_groups") or [g for rid in nr["provider_references"] if rid <= len(refs) for g in refs[rid - 1]["provider_groups"]]
+                    if gs:
+                        queries.append((qr.choice(qr.choice(gs)["npi"]), item["billing_code"]))
                 item["negotiated_rates"].append(nr)
             out.write(json.dumps(item, separators=(",", ":")))
             out.write(",\n" if ci + 1 < cfg.codes else "\n")
@@ -165,7 +173,13 @@ def generate(path: str, cfg: GenConfig) -> dict:
             out.write(",\n")
             _write_refs(out, refs)
         out.write("}\n")
-    return {"codes": cfg.codes, "rates": rate_counter, "groups": cfg.groups, "references": len(refs), "injected": injected}
+    qr.shuffle(queries)
+    queries = queries[: cfg.sample_queries // 2]
+    while len(queries) < cfg.sample_queries:  # misses: real NPIs, codes they don't bill
+        g = groups[qr.randrange(cfg.groups)]
+        queries.append((qr.choice(g["npi"]), f"X{qr.randrange(10**5)}"))
+    return {"codes": cfg.codes, "rates": rate_counter, "groups": cfg.groups, "references": len(refs),
+            "injected": injected, "queries": queries}
 
 
 def _write_refs(out, refs) -> None:
